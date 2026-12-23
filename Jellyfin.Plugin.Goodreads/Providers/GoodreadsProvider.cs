@@ -63,7 +63,12 @@ public class GoodreadsProvider : IRemoteMetadataProvider<Book, BookInfo>
             return results;
         }
 
-        var json = await GetAsync($"/book/auto_complete?format=json&q={Uri.EscapeDataString(searchInfo.Name)}", cancellationToken).ConfigureAwait(false);
+        var isbn = searchInfo.ProviderIds
+            .FirstOrDefault(kv => kv.Key.Equals("Isbn", StringComparison.OrdinalIgnoreCase)).Value;
+        var query = string.IsNullOrWhiteSpace(isbn) ? searchInfo.Name : isbn;
+        _logger.LogInformation("Goodreads search for: {Query}", query);
+
+        var json = await GetAsync($"/book/auto_complete?format=json&q={Uri.EscapeDataString(query)}", cancellationToken).ConfigureAwait(false);
         if (json is null)
         {
             return results;
@@ -112,8 +117,11 @@ public class GoodreadsProvider : IRemoteMetadataProvider<Book, BookInfo>
 
         if (bookId is null)
         {
+            _logger.LogInformation("Goodreads: no match found for '{Name}'", info.Name);
             return result;
         }
+
+        _logger.LogInformation("Goodreads: fetching metadata for book id {BookId}", bookId);
 
         var details = await GetDetails(bookId, cancellationToken).ConfigureAwait(false);
         if (details is null)

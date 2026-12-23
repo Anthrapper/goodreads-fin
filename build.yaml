@@ -1,7 +1,7 @@
 ---
 name: "Goodreads"
 guid: "968bfa5f-9c6c-4a43-8c1d-77f0ea8c95eb"
-version: "1.0.1.0"
+version: "1.0.3.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "Fetch book metadata from Goodreads."

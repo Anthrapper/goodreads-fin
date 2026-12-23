@@ -49,6 +49,19 @@ public class GoodreadsProviderTests
     }
 
     [Fact]
+    public async Task SearchUsesIsbnWhenProvided()
+    {
+        const string Json = """[{"bookId":"4671","title":"The Great Gatsby"}]""";
+        var info = new BookInfo { Name = "The Great Gatsby" };
+        info.ProviderIds["Isbn"] = "9780743273565";
+
+        var results = (await CreateProvider(Json).GetSearchResults(info, CancellationToken.None)).ToList();
+
+        Assert.Single(results);
+        Assert.Equal("4671", results[0].ProviderIds[ExternalIds.Goodreads]);
+    }
+
+    [Fact]
     public async Task MetadataByProviderIdFillsFields()
     {
         var html = File.ReadAllText("Fixtures/book-page.html");
