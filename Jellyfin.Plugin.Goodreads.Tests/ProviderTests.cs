@@ -80,6 +80,77 @@ public class GoodreadsProviderTests
         Assert.Single(result.RemoteImages);
     }
 
+    [Fact]
+    public async Task MetadataRequestsXmlBookRoute()
+    {
+        var html = File.ReadAllText("Fixtures/book-page.html");
+        Uri? requested = null;
+        var provider = new GoodreadsProvider(
+            new StubHttpClientFactory(new StubHandler(request =>
+            {
+                requested = request.RequestUri;
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(html) };
+            })),
+            NullLogger<GoodreadsProvider>.Instance);
+
+        await provider.GetMetadata(new BookInfo { Name = "1885" }, CancellationToken.None);
+
+        Assert.Equal("/book/show/1885.xml", requested?.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task MetadataUsesNextDataApiAfterBuildIdIsKnown()
+    {
+        var fixture = File.ReadAllText("Fixtures/next-data.json");
+        var emulatedPage = $"<html><script id=\"__NEXT_DATA__\" type=\"application/json\">{{\"buildId\":\"test-build\",\"props\":{fixture}}}</script></html>";
+        var requested = new List<string>();
+        var provider = new GoodreadsProvider(
+            new StubHttpClientFactory(new StubHandler(request =>
+            {
+                var path = request.RequestUri!.AbsolutePath;
+                requested.Add(path);
+                var body = path.EndsWith(".xml", StringComparison.Ordinal)
+                    ? emulatedPage
+                    : path == "/_next/data/test-build/book/show/1885.json" ? fixture : "{}";
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) };
+            })),
+            NullLogger<GoodreadsProvider>.Instance);
+        var info = new BookInfo { Name = "Pride and Prejudice" };
+        info.ProviderIds[ExternalIds.Goodreads] = "1885";
+
+        var first = await provider.GetMetadata(info, CancellationToken.None);
+        var second = await provider.GetMetadata(info, CancellationToken.None);
+
+        Assert.Equal("Pride and Prejudice", first.Item.Name);
+        Assert.Equal("Pride and Prejudice", second.Item.Name);
+        Assert.Equal(["/book/show/1885.xml", "/_next/data/test-build/book/show/1885.json"], requested);
+    }
+
+    [Fact]
+    public async Task MetadataFallsBackToCleanBookPage()
+    {
+        var html = File.ReadAllText("Fixtures/book-page.html");
+        var requested = new List<string>();
+        var provider = new GoodreadsProvider(
+            new StubHttpClientFactory(new StubHandler(request =>
+            {
+                var path = request.RequestUri!.AbsolutePath;
+                requested.Add(path);
+                return new HttpResponseMessage(path.EndsWith(".xml", StringComparison.Ordinal) ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK)
+                {
+                    Content = new StringContent(html),
+                };
+            })),
+            NullLogger<GoodreadsProvider>.Instance);
+        var info = new BookInfo { Name = "Pride and Prejudice" };
+        info.ProviderIds[ExternalIds.Goodreads] = "1885";
+
+        var result = await provider.GetMetadata(info, CancellationToken.None);
+
+        Assert.True(result.HasMetadata);
+        Assert.Equal(["/book/show/1885.xml", "/book/show/1885"], requested);
+    }
+
     private static GoodreadsProvider CreateProvider(string body) =>
         new(
             new StubHttpClientFactory(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) })),

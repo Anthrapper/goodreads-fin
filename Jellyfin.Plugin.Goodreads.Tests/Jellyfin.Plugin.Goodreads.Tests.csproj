@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <None Include="Fixtures/book-page.html" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures/next-data.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

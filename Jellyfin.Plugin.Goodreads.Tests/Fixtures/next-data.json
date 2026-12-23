@@ -1,0 +1,45 @@
+{
+  "pageProps": {
+    "apolloState": {
+      "Book:kca://book/amzn1.gr.book.v1.test": {
+        "__typename": "Book",
+        "legacyId": 1885,
+        "title": "Pride and Prejudice",
+        "description": "This comedy of manners about the games of Eros.<br /><br />Second paragraph.",
+        "imageUrl": "https://m.media-amazon.com/images/S/compressed.photo.goodreads.com/books/1320399351i/1885.jpg",
+        "details": {
+          "publicationTime": 1687417200000
+        },
+        "primaryContributorEdge": {
+          "node": {
+            "__ref": "Contributor:kca://author/jane"
+          }
+        },
+        "secondaryContributorEdges": [
+          {
+            "node": {
+              "__ref": "Contributor:kca://author/anna"
+            }
+          }
+        ],
+        "work": {
+          "__ref": "Work:kca://work/pride"
+        }
+      },
+      "Contributor:kca://author/jane": {
+        "name": "Jane Austen"
+      },
+      "Contributor:kca://author/anna": {
+        "name": "Anna Quindlen"
+      },
+      "Work:kca://work/pride": {
+        "stats": {
+          "averageRating": 4.3
+        },
+        "details": {
+          "publicationTime": -4952073600000
+        }
+      }
+    }
+  }
+}

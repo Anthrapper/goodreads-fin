@@ -17,6 +17,7 @@ public class GoodreadsProvider : IRemoteMetadataProvider<Book, BookInfo>
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<GoodreadsProvider> _logger;
+    private string? _buildId;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GoodreadsProvider"/> class.
@@ -184,20 +185,44 @@ public class GoodreadsProvider : IRemoteMetadataProvider<Book, BookInfo>
 
     internal async Task<GoodreadsPageDetails?> GetDetails(string bookId, CancellationToken cancellationToken)
     {
-        var html = await GetAsync($"/book/show/{bookId}", cancellationToken).ConfigureAwait(false);
-        if (html is null)
+        if (_buildId is { } buildId)
         {
-            return null;
+            var json = await GetAsync($"/_next/data/{buildId}/book/show/{bookId}.json", cancellationToken).ConfigureAwait(false);
+            if (json is not null && GoodreadsPageParser.ParseJson(json, bookId) is { } nextData)
+            {
+                return nextData;
+            }
+
+            // The build id changes on Goodreads deploys; rediscover it from the page.
+            _buildId = null;
         }
 
-        var details = GoodreadsPageParser.Parse(html);
-        if (details.Title is null)
+        // Goodreads' AWS WAF challenges the clean /book/show/{id} path with an empty 202;
+        // the .xml suffix serves the same Next.js book page without the challenge.
+        var html = await GetAsync($"/book/show/{bookId}.xml", cancellationToken).ConfigureAwait(false);
+        if (html is not null)
         {
-            _logger.LogWarning("No book metadata found on Goodreads page {BookId}", bookId);
-            return null;
+            _buildId = GoodreadsPageParser.ExtractBuildId(html);
+            var details = GoodreadsPageParser.Parse(html, bookId);
+            if (details.Title is not null)
+            {
+                return details;
+            }
         }
 
-        return details;
+        // Last resort: the original clean book page, in case the .xml route changes.
+        var legacyHtml = await GetAsync($"/book/show/{bookId}", cancellationToken).ConfigureAwait(false);
+        if (legacyHtml is not null)
+        {
+            var legacyDetails = GoodreadsPageParser.Parse(legacyHtml, bookId);
+            if (legacyDetails.Title is not null)
+            {
+                return legacyDetails;
+            }
+        }
+
+        _logger.LogWarning("No book metadata found on Goodreads page {BookId}", bookId);
+        return null;
     }
 
     private async Task<string?> GetAsync(string path, CancellationToken cancellationToken)
