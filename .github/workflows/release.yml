@@ -1,0 +1,77 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Test
+        run: dotnet test Jellyfin.Plugin.Goodreads.Tests/Jellyfin.Plugin.Goodreads.Tests.csproj
+
+      - name: Build
+        run: dotnet build Jellyfin.Plugin.Goodreads/Jellyfin.Plugin.Goodreads.csproj -c Release
+
+      - name: Package plugin
+        run: |
+          cd Jellyfin.Plugin.Goodreads/bin/Release/net10.0
+          zip -j "${GITHUB_WORKSPACE}/goodreads_${GITHUB_REF_NAME#v}.zip" Jellyfin.Plugin.Goodreads.dll
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "${GITHUB_REF_NAME}"
+          --repo "${GITHUB_REPOSITORY}"
+          --title "${GITHUB_REF_NAME}"
+          --notes "Goodreads metadata plugin ${GITHUB_REF_NAME}"
+          "goodreads_${GITHUB_REF_NAME#v}.zip"
+
+      - name: Update manifest
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          VERSION="${TAG#v}"
+          ZIP="goodreads_${VERSION}.zip"
+          CHECKSUM=$(md5sum "$ZIP" | cut -d' ' -f1)
+          SOURCE_URL="https://github.com/${REPO}/releases/download/${TAG}/${ZIP}"
+          TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          VERSION="$VERSION" CHECKSUM="$CHECKSUM" SOURCE_URL="$SOURCE_URL" TIMESTAMP="$TIMESTAMP" python3 - <<'EOF'
+          import json, os
+
+          path = "manifest.json"
+          with open(path) as f:
+              data = json.load(f)
+
+          versions = data[0]["versions"]
+          entry = next((v for v in versions if v["version"] == os.environ["VERSION"]), None)
+          if entry is None:
+              entry = {"version": os.environ["VERSION"], "changelog": "Release " + os.environ["VERSION"], "targetAbi": "12.4.0.0"}
+              versions.insert(0, entry)
+
+          entry["sourceUrl"] = os.environ["SOURCE_URL"]
+          entry["checksum"] = os.environ["CHECKSUM"]
+          entry["timestamp"] = os.environ["TIMESTAMP"]
+
+          with open(path, "w") as f:
+              json.dump(data, f, indent=2)
+              f.write("\n")
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          git commit -m "Update manifest for ${TAG}"
+          git push

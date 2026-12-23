@@ -24,6 +24,18 @@ dotnet test Jellyfin.Plugin.Goodreads.Tests/Jellyfin.Plugin.Goodreads.Tests.cspr
 
 ## Install
 
+### From the plugin repository
+
+Add this URL as a repository in Dashboard → Plugins → Repositories:
+
+```text
+https://raw.githubusercontent.com/Anthrapper/goodreads-fin/main/manifest.json
+```
+
+Then install Goodreads from the plugin catalog.
+
+### Manually
+
 1. Copy `Jellyfin.Plugin.Goodreads.dll` from `Jellyfin.Plugin.Goodreads/bin/Release/net10.0/` into `<jellyfin-data-dir>/plugins/Goodreads/`.
 2. Restart Jellyfin.
 3. Open the metadata settings of your Books library and enable Goodreads.
