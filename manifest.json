@@ -9,6 +9,14 @@
     "imageUrl": "",
     "versions": [
       {
+        "version": "1.0.4.0",
+        "changelog": "Release 1.0.4.0",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Anthrapper/goodreads-fin/releases/download/v1.0.4.0/goodreads_1.0.4.0.zip",
+        "checksum": "07a1142fb787fccde7108d32468412d7",
+        "timestamp": "2026-12-23T16:47:46Z"
+      },
+      {
         "version": "1.0.3.0",
         "changelog": "Release 1.0.3.0",
         "targetAbi": "12.4.0.0",
