@@ -1,0 +1,21 @@
+[
+  {
+    "guid": "968bfa5f-9c6c-4a43-8c1d-77f0ea8c95eb",
+    "name": "Goodreads",
+    "description": "Metadata provider for Jellyfin book libraries that pulls titles, authors, descriptions, covers, ratings and publication dates from Goodreads.",
+    "overview": "Fetch book metadata from Goodreads.",
+    "owner": "goodreads-jellyfin",
+    "category": "Metadata",
+    "imageUrl": "",
+    "versions": [
+      {
+        "version": "1.0.0.0",
+        "changelog": "Initial release",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "",
+        "checksum": "",
+        "timestamp": ""
+      }
+    ]
+  }
+]

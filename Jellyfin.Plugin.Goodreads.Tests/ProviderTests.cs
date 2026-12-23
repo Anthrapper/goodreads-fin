@@ -1,0 +1,100 @@
+using System.Net;
+using Jellyfin.Plugin.Goodreads.Providers;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Providers;
+using MediaBrowser.Model.Entities;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace Jellyfin.Plugin.Goodreads.Tests;
+
+public class GoodreadsProviderTests
+{
+    [Fact]
+    public async Task SearchMapsGoodreadsHits()
+    {
+        const string Json = """[{"bookId":"129915654","title":"Pride and Prejudice","imageUrl":"https://example.com/p.jpg"},{"bookId":"5907","title":"The Hobbit"}]""";
+
+        var results = (await CreateProvider(Json).GetSearchResults(new BookInfo { Name = "pride" }, CancellationToken.None)).ToList();
+
+        Assert.Equal(2, results.Count);
+        Assert.Equal("Pride and Prejudice", results[0].Name);
+        Assert.Equal("129915654", results[0].ProviderIds[ExternalIds.Goodreads]);
+        Assert.Equal("https://example.com/p.jpg", results[0].ImageUrl);
+    }
+
+    [Fact]
+    public async Task MetadataByProviderIdFillsFields()
+    {
+        var html = File.ReadAllText("Fixtures/book-page.html");
+        var info = new BookInfo { Name = "Pride and Prejudice" };
+        info.ProviderIds[ExternalIds.Goodreads] = "1885";
+
+        var result = await CreateProvider(html).GetMetadata(info, CancellationToken.None);
+
+        Assert.True(result.HasMetadata);
+        Assert.Equal("Pride and Prejudice", result.Item.Name);
+        Assert.Equal(1813, result.Item.ProductionYear);
+        Assert.Equal(4.3f, result.Item.CommunityRating!.Value, 3);
+        Assert.NotNull(result.Item.Overview);
+        Assert.Equal("1885", result.Item.ProviderIds[ExternalIds.Goodreads]);
+        Assert.Contains(result.People, p => p.Name == "Jane Austen" && p.Type == Jellyfin.Data.Enums.PersonKind.Author);
+        Assert.Single(result.RemoteImages);
+    }
+
+    private static GoodreadsProvider CreateProvider(string body) =>
+        new(
+            new StubHttpClientFactory(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) })),
+            NullLogger<GoodreadsProvider>.Instance);
+}
+
+public class GoodreadsImageProviderTests
+{
+    [Fact]
+    public async Task ReturnsCoverForKnownBook()
+    {
+        var html = File.ReadAllText("Fixtures/book-page.html");
+        var metadata = new GoodreadsProvider(
+            new StubHttpClientFactory(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(html) })),
+            NullLogger<GoodreadsProvider>.Instance);
+        var provider = new GoodreadsImageProvider(metadata);
+        var book = new Book();
+        book.ProviderIds[ExternalIds.Goodreads] = "1885";
+
+        var images = (await provider.GetImages(book, CancellationToken.None)).ToList();
+
+        Assert.Single(images);
+        Assert.Equal(ImageType.Primary, images[0].Type);
+        Assert.StartsWith("https://", images[0].Url);
+    }
+
+    [Fact]
+    public async Task ReturnsNothingWithoutProviderId()
+    {
+        var metadata = new GoodreadsProvider(
+            new StubHttpClientFactory(new StubHandler(_ => throw new InvalidOperationException("no HTTP call expected"))),
+            NullLogger<GoodreadsProvider>.Instance);
+        var provider = new GoodreadsImageProvider(metadata);
+
+        Assert.Empty(await provider.GetImages(new Book(), CancellationToken.None));
+    }
+}
+
+internal sealed class StubHttpClientFactory : IHttpClientFactory
+{
+    private readonly HttpMessageHandler _handler;
+
+    public StubHttpClientFactory(HttpMessageHandler handler) => _handler = handler;
+
+    public HttpClient CreateClient(string name) => new(_handler, disposeHandler: false) { BaseAddress = new Uri("https://www.goodreads.com") };
+}
+
+internal sealed class StubHandler : HttpMessageHandler
+{
+    private readonly Func<HttpRequestMessage, HttpResponseMessage> _respond;
+
+    public StubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) => _respond = respond;
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        => Task.FromResult(_respond(request));
+}
