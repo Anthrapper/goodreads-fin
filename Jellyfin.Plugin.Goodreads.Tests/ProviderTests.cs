@@ -24,6 +24,31 @@ public class GoodreadsProviderTests
     }
 
     [Fact]
+    public async Task SearchByGoodreadsUrlReturnsDirectHit()
+    {
+        var html = File.ReadAllText("Fixtures/book-page.html");
+
+        var results = (await CreateProvider(html).GetSearchResults(
+            new BookInfo { Name = "https://www.goodreads.com/book/show/1885.Pride_and_Prejudice" },
+            CancellationToken.None)).ToList();
+
+        Assert.Single(results);
+        Assert.Equal("1885", results[0].ProviderIds[ExternalIds.Goodreads]);
+        Assert.Equal("Pride and Prejudice", results[0].Name);
+    }
+
+    [Fact]
+    public async Task SearchByBareGoodreadsIdReturnsDirectHit()
+    {
+        var html = File.ReadAllText("Fixtures/book-page.html");
+
+        var results = (await CreateProvider(html).GetSearchResults(new BookInfo { Name = "1885" }, CancellationToken.None)).ToList();
+
+        Assert.Single(results);
+        Assert.Equal("1885", results[0].ProviderIds[ExternalIds.Goodreads]);
+    }
+
+    [Fact]
     public async Task MetadataByProviderIdFillsFields()
     {
         var html = File.ReadAllText("Fixtures/book-page.html");

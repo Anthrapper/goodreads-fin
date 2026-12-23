@@ -37,16 +37,20 @@ public class GoodreadsProvider : IRemoteMetadataProvider<Book, BookInfo>
     {
         var results = new List<RemoteSearchResult>();
 
-        if (searchInfo.ProviderIds.TryGetValue(ExternalIds.Goodreads, out var knownId) && !string.IsNullOrWhiteSpace(knownId))
+        var bookId = searchInfo.ProviderIds.TryGetValue(ExternalIds.Goodreads, out var knownId) && !string.IsNullOrWhiteSpace(knownId)
+            ? knownId
+            : ExtractBookId(searchInfo.Name);
+
+        if (bookId is not null)
         {
-            var details = await GetDetails(knownId, cancellationToken).ConfigureAwait(false);
+            var details = await GetDetails(bookId, cancellationToken).ConfigureAwait(false);
             if (details is not null)
             {
                 results.Add(new RemoteSearchResult
                 {
                     Name = details.Title,
                     ImageUrl = details.CoverUrl,
-                    ProviderIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [ExternalIds.Goodreads] = knownId },
+                    ProviderIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [ExternalIds.Goodreads] = bookId },
                     SearchProviderName = Name,
                 });
             }
@@ -151,6 +155,23 @@ public class GoodreadsProvider : IRemoteMetadataProvider<Book, BookInfo>
     {
         var client = _httpClientFactory.CreateClient(PluginServiceRegistrator.HttpClientName);
         return await client.GetAsync(url, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static string? ExtractBookId(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+        {
+            return null;
+        }
+
+        var trimmed = input.Trim();
+        if (trimmed.All(char.IsDigit))
+        {
+            return trimmed;
+        }
+
+        var match = System.Text.RegularExpressions.Regex.Match(trimmed, @"goodreads\.com/book/show/(\d+)");
+        return match.Success ? match.Groups[1].Value : null;
     }
 
     internal async Task<GoodreadsPageDetails?> GetDetails(string bookId, CancellationToken cancellationToken)

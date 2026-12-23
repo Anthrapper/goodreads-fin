@@ -5,6 +5,7 @@ Metadata provider for Jellyfin book libraries that fetches book details from [Go
 ## Features
 
 - Search books by title from the Identify dialog.
+- Paste a Goodreads book URL or book id into the Identify search box to match a specific edition.
 - Fetch title, authors, description, cover image, community rating and first publication date.
 - Re-identify by the stored Goodreads id without searching again.
 
