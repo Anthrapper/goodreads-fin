@@ -12,9 +12,9 @@
         "version": "1.0.0.0",
         "changelog": "Initial release",
         "targetAbi": "12.4.0.0",
-        "sourceUrl": "",
-        "checksum": "",
-        "timestamp": ""
+        "sourceUrl": "https://github.com/Anthrapper/goodreads-fin/releases/download/v1.0.0.0/goodreads_1.0.0.0.zip",
+        "checksum": "b8a59ea6a6665400a8c7c733524b62b4",
+        "timestamp": "2026-12-23T07:19:46Z"
       }
     ]
   }
